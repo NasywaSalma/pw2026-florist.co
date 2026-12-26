@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
+import Icon from "@/components/Icon";
 import ProductCard, { ProductGridSkeleton } from "@/components/ProductCard";
 
 export default function ShopCatalog() {
@@ -9,6 +10,8 @@ export default function ShopCatalog() {
   const [products, setProducts] = useState([]);
   const [categories, setCategories] = useState([]);
   const [cat, setCat] = useState(params.get("cat") || "all");
+  const [query, setQuery] = useState(params.get("q") || "");
+  const [sort, setSort] = useState("featured");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [retry, setRetry] = useState(0);
@@ -70,9 +73,19 @@ export default function ShopCatalog() {
     );
   }
 
-  const list = products.filter(
-    (product) => cat === "all" || product.category === cat
-  );
+  const q = query.trim().toLowerCase();
+  const list = products
+    .filter(
+      (product) =>
+        (cat === "all" || product.category === cat) &&
+        (!q || `${product.name} ${product.desc || ""}`.toLowerCase().includes(q))
+    )
+    .sort((a, b) => {
+      if (sort === "low") return a.price - b.price;
+      if (sort === "high") return b.price - a.price;
+      if (sort === "name") return a.name.localeCompare(b.name);
+      return Number(b.featured) - Number(a.featured);
+    });
   const filters = [
     ["all", "All Stems"],
     ...categories.map((category) => [category.id, category.name]),
@@ -93,10 +106,33 @@ export default function ShopCatalog() {
             </button>
           ))}
         </div>
-        <div className="right items-center">
+        <div className="right flex-wrap items-center">
           <span className="count-label mr-2">
             {list.length} arrangement{list.length === 1 ? "" : "s"}
           </span>
+          <div className="input-icon">
+            <Icon name="search" />
+            <input
+              className="input"
+              type="search"
+              aria-label="Search stems or bouquets"
+              placeholder="Search stems or bouquets…"
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+            />
+          </div>
+          <select
+            className="select"
+            style={{ width: "12rem" }}
+            aria-label="Sort"
+            value={sort}
+            onChange={(event) => setSort(event.target.value)}
+          >
+            <option value="featured">Sort: Featured</option>
+            <option value="low">Price: Low to High</option>
+            <option value="high">Price: High to Low</option>
+            <option value="name">Name: A–Z</option>
+          </select>
         </div>
       </div>
       <div className="grid-3 mb-10">
