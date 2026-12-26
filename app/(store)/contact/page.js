@@ -1,6 +1,7 @@
 
 import Link from "next/link";
 import Icon from "@/components/Icon";
+import ContactForm from "./ContactForm";
 
 export const metadata = { title: "Contact Our Studio" };
 
@@ -20,6 +21,7 @@ export default function ContactPage() {
       </div>
 
       <div className="contact">
+        <ContactForm />
         <aside className="side">
           <div className="card card-pad studio">
             <h3>
