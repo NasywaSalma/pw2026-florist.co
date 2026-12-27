@@ -6,7 +6,9 @@ import { useRouter } from "next/navigation";
 import Icon from "@/components/Icon";
 import Photo from "@/components/Photo";
 import StatusBadge from "@/components/StatusBadge";
+import { addToCart } from "@/lib/store";
 import { money, fmtDate } from "@/lib/format";
+import { toast } from "@/lib/toast";
 
 function isInProgress(order) {
   return [
@@ -100,6 +102,22 @@ export default function MyOrders() {
     ["progress", `In Progress (${inProgress.length})`],
     ["delivered", `Delivered (${delivered.length})`],
   ];
+
+  // Commit 11: Reorder Bouquet
+  const reorder = (order) => {
+    order.items.forEach((item) => {
+      addToCart({
+        pid: item.productId,
+        size: item.size,
+        vase: item.vase,
+        qty: item.quantity,
+        note: item.note || "",
+      });
+    });
+
+    toast("Bouquet added to your cart");
+    router.push("/cart");
+  };
 
   return (
     <>
@@ -216,6 +234,13 @@ export default function MyOrders() {
                       View Bouquet
                     </Link>
                   )}
+
+                  <button
+                    className="btn btn-primary btn-sm"
+                    onClick={() => reorder(order)}
+                  >
+                    Reorder Bouquet
+                  </button>
                 </div>
               </article>
             );
