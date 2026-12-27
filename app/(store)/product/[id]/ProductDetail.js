@@ -3,8 +3,10 @@ import Link from "next/link";
 import { use, useEffect, useState } from "react";
 import Icon from "@/components/Icon";
 import Photo from "@/components/Photo";
-import { SIZES, VASE_PRICE, unitPrice } from "@/lib/data";
+import { addToCart } from "@/lib/store";
+import { SIZES, VASE_PRICE, unitPrice, sizeLabel } from "@/lib/data";
 import { money } from "@/lib/format";
+import { toast } from "@/lib/toast";
 export default function ProductDetail({ params }) {
   const { id } = use(params);
   const [product, setProduct] = useState(null);
@@ -102,8 +104,22 @@ export default function ProductDetail({ params }) {
     );
   }
   const category = categories.find((item) => item.id === product.category);
+  const unit = unitPrice(product, size, vase);
   const soldOut = product.stock <= 0;
   const maxQty = Math.max(0, product.stock);
+
+  const handleAdd = () => {
+    if (soldOut || qty > product.stock) return;
+    addToCart({
+      pid: product.id,
+      size,
+      vase,
+      note: note.trim(),
+      qty,
+    });
+    toast(`${product.name} (${sizeLabel(size)}) added to your cart`);
+  };
+
   return (
     <div className="wrap pt-10">
       <title>{`${product.name} — florist.co`}</title>
@@ -189,6 +205,19 @@ export default function ProductDetail({ params }) {
               </button>
             </div>
             <span className="muted font-normal">{soldOut ? "Out of stock" : `${product.stock} in stock`}</span>
+          </div>
+          <div className="buy">
+            <button
+              className="btn btn-primary btn-lg disabled:opacity-50"
+              onClick={handleAdd}
+              disabled={soldOut}
+            >
+              <Icon name="bag" />
+              Add to Cart — {money(unit * qty)}
+            </button>
+            <Link className="btn btn-outline btn-lg" href="/cart">
+              Go to Checkout
+            </Link>
           </div>
         </div>
       </div>
