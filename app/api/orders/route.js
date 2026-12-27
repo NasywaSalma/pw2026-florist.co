@@ -14,6 +14,66 @@ const SIZE_DELTAS = {
   grand: 26,
 };
 
+// GET: Mengambil riwayat pesanan pengguna
+export async function GET() {
+  try {
+    const session = await auth.api.getSession({
+      headers: await headers(),
+    });
+
+    if (!session?.user) {
+      return NextResponse.json(
+        { success: false, message: "Please sign in first." },
+        { status: 401 }
+      );
+    }
+
+    const orders = await prisma.order.findMany({
+      where: {
+        userId: session.user.id,
+      },
+      orderBy: {
+        createdAt: "desc",
+      },
+      include: {
+        items: {
+          include: {
+            product: true,
+          },
+        },
+      },
+    });
+
+    return NextResponse.json({
+      success: true,
+      data: orders.map((order) => ({
+        ...order,
+        total: Number(order.total),
+        deliveryFee: Number(order.deliveryFee),
+        tax: Number(order.tax),
+        items: order.items.map((item) => ({
+          ...item,
+          unitPrice: Number(item.unitPrice),
+          product: item.product
+            ? {
+                id: item.product.id,
+                image: item.product.image,
+              }
+            : null,
+        })),
+      })),
+    });
+  } catch (error) {
+    console.error("Get orders error:", error);
+
+    return NextResponse.json(
+      { success: false, message: "Unable to retrieve orders." },
+      { status: 500 }
+    );
+  }
+}
+
+
 // POST: Membuat pesanan baru
 export async function POST(request) {
   try {
