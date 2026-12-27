@@ -1,6 +1,55 @@
+const { randomUUID } = require("node:crypto");
 const { PrismaClient } = require("@prisma/client");
 
 const prisma = new PrismaClient();
+
+// Akun admin pertama. Email dan kata sandi dibaca dari .env, bukan ditulis di kode.
+async function seedAdmin() {
+  const email = process.env.SEED_ADMIN_EMAIL?.trim().toLowerCase();
+  const password = process.env.SEED_ADMIN_PASSWORD;
+
+  if (!email || !password) {
+    console.log("SEED_ADMIN_EMAIL/PASSWORD kosong, akun admin dilewati.");
+    return;
+  }
+
+  if (password.length < 8) {
+    throw new Error("SEED_ADMIN_PASSWORD minimal 8 karakter.");
+  }
+
+  const existing = await prisma.user.findUnique({ where: { email } });
+
+  if (existing) {
+    await prisma.user.update({
+      where: { email },
+      data: { role: "admin" },
+    });
+    console.log("Akun sudah ada, role dijadikan admin.");
+    return;
+  }
+
+  const { hashPassword } = await import("better-auth/crypto");
+  const id = randomUUID();
+
+  await prisma.user.create({
+    data: {
+      id,
+      name: "Studio Admin",
+      email,
+      role: "admin",
+      accounts: {
+        create: {
+          id: randomUUID(),
+          accountId: id,
+          providerId: "credential",
+          password: await hashPassword(password),
+        },
+      },
+    },
+  });
+
+  console.log("Akun admin dibuat.");
+}
 
 const categories = [
   {
@@ -151,7 +200,8 @@ async function main() {
       },
     });
   }
-
+  await seedAdmin();
+  
   console.log("Seed berhasil!");
   console.log("4 kategori dan 6 produk sudah tersedia.");
 }
