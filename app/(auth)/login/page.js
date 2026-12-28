@@ -7,9 +7,10 @@ import Icon from "@/components/Icon";
 import { authClient } from "@/lib/auth-client";
 
 // Hanya terima alamat di situs ini, bukan //situs-lain atau /\situs-lain.
-function getNextUrl() {
+function getNextUrl(role) {
   const next = new URLSearchParams(window.location.search).get("callbackURL");
-  return /^\/(?![/\\])/.test(next || "") ? next : "/";
+  if (/^\/(?![/\\])/.test(next || "")) return next;
+  return role === "admin" ? "/admin/products" : "/";
 }
 
 export default function LoginPage() {
@@ -46,7 +47,7 @@ export default function LoginPage() {
     setLoading(true);
 
     try {
-      const { error: authError } = await authClient.signIn.email({
+      const { data, error: authError } = await authClient.signIn.email({
         email: form.email.trim(),
         password: form.password,
         rememberMe,
@@ -57,7 +58,7 @@ export default function LoginPage() {
         return;
       }
 
-      router.push(getNextUrl());
+      router.push(getNextUrl(data?.user?.role));
       router.refresh();
     } catch (err) {
       setError("Something went wrong. Please try again.");

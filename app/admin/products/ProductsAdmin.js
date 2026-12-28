@@ -1,36 +1,46 @@
-
 "use client";
 
 import { useEffect, useState } from "react";
 import Icon from "@/components/Icon";
 import Photo from "@/components/Photo";
+import { ConfirmDialog } from "@/components/Modal";
+import ProductForm from "./ProductForm";
 import { money } from "@/lib/format";
+import { toast } from "@/lib/toast";
 
 export default function ProductsAdmin() {
   const [products, setProducts] = useState([]);
   const [categories, setCategories] = useState([]);
   const [query, setQuery] = useState("");
+  const [editing, setEditing] = useState(null);
+  const [deleting, setDeleting] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
   async function fetchData() {
     try {
-      const [productResponse, categoryResponse] = await Promise.all([
-        fetch("/api/products", { cache: "no-store" }),
-        fetch("/api/categories", { cache: "no-store" }),
-      ]);
+      const [productResponse, categoryResponse] =
+        await Promise.all([
+          fetch("/api/products", { cache: "no-store" }),
+          fetch("/api/categories", { cache: "no-store" }),
+        ]);
 
-      const [productResult, categoryResult] = await Promise.all([
-        productResponse.json(),
-        categoryResponse.json(),
-      ]);
+      const [productResult, categoryResult] =
+        await Promise.all([
+          productResponse.json(),
+          categoryResponse.json(),
+        ]);
 
       if (!productResponse.ok || !productResult.success) {
-        throw new Error(productResult.message || "Failed to load products.");
+        throw new Error(
+          productResult.message || "Failed to load products."
+        );
       }
 
       if (!categoryResponse.ok || !categoryResult.success) {
-        throw new Error(categoryResult.message || "Failed to load categories.");
+        throw new Error(
+          categoryResult.message || "Failed to load categories."
+        );
       }
 
       setError("");
@@ -55,12 +65,39 @@ export default function ProductsAdmin() {
 
   const list = [...products]
     .sort((a, b) => Number(b.featured) - Number(a.featured))
-    .filter((p) =>
-      !q ||
-      `${p.name} ${findCategory(p.category)?.name || ""}`
-        .toLowerCase()
-        .includes(q)
+    .filter(
+      (p) =>
+        !q ||
+        `${p.name} ${findCategory(p.category)?.name || ""}`
+          .toLowerCase()
+          .includes(q)
     );
+
+  async function handleDelete() {
+    if (!deleting) return;
+
+    try {
+      const response = await fetch(
+        `/api/products/${deleting.id}`,
+        { method: "DELETE" }
+      );
+
+      const result = await response.json();
+
+      if (!response.ok || !result.success) {
+        throw new Error(
+          result.message || "Failed to delete product."
+        );
+      }
+
+      toast(`${deleting.name} deleted`);
+      setDeleting(null);
+      await fetchData();
+    } catch (err) {
+      toast(err.message || "Unable to delete product.");
+      setDeleting(null);
+    }
+  }
 
   return (
     <>
@@ -68,15 +105,25 @@ export default function ProductsAdmin() {
         <div>
           <h1>Product Management</h1>
           <p>
-            Create, edit, or archive floral arrangements in the storefront catalog.
+            Create, edit, or archive floral arrangements in
+            the storefront catalog.
           </p>
         </div>
+
+        <button
+          className="btn btn-primary"
+          onClick={() => setEditing("new")}
+        >
+          <Icon name="plus" />
+          Add Product
+        </button>
       </div>
 
       <div className="card table-card">
         <div className="tools">
           <div className="input-icon">
             <Icon name="search" />
+
             <input
               className="input"
               type="search"
@@ -87,7 +134,8 @@ export default function ProductsAdmin() {
           </div>
 
           <span className="count-label">
-            {list.length} product{list.length === 1 ? "" : "s"}
+            {list.length} product
+            {list.length === 1 ? "" : "s"}
           </span>
         </div>
 
@@ -99,13 +147,17 @@ export default function ProductsAdmin() {
                 <th>Category</th>
                 <th>Price</th>
                 <th>Stock</th>
+                <th className="right">Actions</th>
               </tr>
             </thead>
 
             <tbody>
               {loading && (
                 <tr>
-                  <td colSpan={4} className="muted py-8 text-center">
+                  <td
+                    colSpan={5}
+                    className="muted py-8 text-center"
+                  >
                     Loading products...
                   </td>
                 </tr>
@@ -113,7 +165,10 @@ export default function ProductsAdmin() {
 
               {!loading && error && (
                 <tr>
-                  <td colSpan={4} className="muted py-8 text-center">
+                  <td
+                    colSpan={5}
+                    className="muted py-8 text-center"
+                  >
                     {error}
                   </td>
                 </tr>
@@ -121,7 +176,10 @@ export default function ProductsAdmin() {
 
               {!loading && !error && list.length === 0 && (
                 <tr>
-                  <td colSpan={4} className="muted py-8 text-center">
+                  <td
+                    colSpan={5}
+                    className="muted py-8 text-center"
+                  >
                     No products found.
                   </td>
                 </tr>
@@ -162,12 +220,48 @@ export default function ProductsAdmin() {
                         </span>
                       )}
                     </td>
+
+                    <td>
+                      <div className="actions">
+                        <button
+                          className="btn btn-outline btn-sm"
+                          onClick={() => setEditing(p)}
+                        >
+                          Edit
+                        </button>
+
+                        <button
+                          className="btn btn-danger btn-sm"
+                          onClick={() => setDeleting(p)}
+                        >
+                          Delete
+                        </button>
+                      </div>
+                    </td>
                   </tr>
                 ))}
             </tbody>
           </table>
         </div>
       </div>
+
+      {editing && (
+        <ProductForm
+          product={editing === "new" ? null : editing}
+          categories={categories}
+          onClose={() => setEditing(null)}
+          onSaved={fetchData}
+        />
+      )}
+
+      {deleting && (
+        <ConfirmDialog
+          title={`Delete ${deleting.name}?`}
+          text="This removes the arrangement from the storefront catalog and from any cart."
+          onClose={() => setDeleting(null)}
+          onConfirm={handleDelete}
+        />
+      )}
     </>
   );
 }
