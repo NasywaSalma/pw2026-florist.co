@@ -1,6 +1,12 @@
 import Link from "next/link";
 import Image from "next/image";
+import { connection } from "next/server";
+import { Suspense } from "react";
 import Icon from "../../components/Icon";
+import { ProductGridSkeleton } from "../../components/ProductCard";
+import CuratedArrangements from "./CuratedArrangements";
+import { getProducts } from "@/lib/services/product.service";
+import { getCategories } from "@/lib/services/category.service";
 
 const FEATURES = [
   {
@@ -27,6 +33,17 @@ const CATEGORIES = [
   { name: "Wedding", description: "Elegant blooms for your special day.", icon: "flower" },
   { name: "Just Because", description: "A little happiness, anytime.", icon: "sparkles" },
 ];
+
+async function FeaturedProducts() {
+  await connection(); // baca database saat halaman dibuka, bukan saat build
+  const [products, categories] = await Promise.all([
+    getProducts(),
+    getCategories(),
+
+  ]);
+
+  return <CuratedArrangements products={products} categories={categories} />;
+}
 
 export default function HomePage() {
   return (
@@ -115,7 +132,44 @@ export default function HomePage() {
     </div>
     </section>
 
-    {/* Brand Features */}
+{/* Featured Products */}
+<section className="section" id="arrangements">
+<div className="wrap">
+<Suspense
+fallback={
+  <>
+  <div className="section-head">
+  <div>
+  <span className="badge">
+  Handpicked for You
+  </span>
+  <h2>Our Flower Collection</h2>
+  <p>
+  Discover beautiful arrangements for
+  every special occasion.
+  </p>
+  </div>
+  </div>
+
+  <ProductGridSkeleton />
+  </>
+}
+>
+<FeaturedProducts />
+</Suspense>
+
+<div className="collection-action">
+<Link
+href="/shop"
+className="btn btn-outline"
+>
+View All Flowers
+</Link>
+</div>
+</div>
+</section>
+
+{/* Brand Features */}
     <section className="section section-alt">
     <div className="wrap">
     <div className="section-head">
