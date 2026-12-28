@@ -863,3 +863,13 @@ table.data .actions { display: flex; gap: 6px; justify-content: flex-end; }
 
 
 }
+
+/* ---------- Perbaikan tampilan HP ---------- */
+/* Tanpa min-width: 0, tabel lebar mendorong seluruh halaman admin ke samping. */
+.admin-shell > * { min-width: 0; }
+
+@media (max-width: 760px) {
+  .site-header .bar { height: auto; min-height: 64px; flex-wrap: wrap; padding-block: 10px; }
+  .site-header .header-account { order: 10000; flex-basis: 100%; }
+  .site-header .nav { top: 100%; }
+}
