@@ -235,6 +235,14 @@ export default function MyOrders() {
                     </Link>
                   )}
 
+                  {/* Commit 13: Receipt */}
+                  <Link
+                    className="btn btn-outline btn-sm"
+                    href={`/receipt/${order.id}`}
+                  >
+                    Receipt
+                  </Link>
+
                   <button
                     className="btn btn-primary btn-sm"
                     onClick={() => reorder(order)}
