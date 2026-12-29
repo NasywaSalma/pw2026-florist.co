@@ -67,6 +67,17 @@ export default function LoginPage() {
     }
   };
 
+    const handleGoogle = async () => {
+    setError("");
+    const { error: authError } = await authClient.signIn.social({
+      provider: "google",
+      callbackURL: getNextUrl(),
+    });
+    if (authError) {
+      setError(authError.message || "Google sign in is not available.");
+    }
+  };
+
   return (
     <div className="wrap auth-page">
       <div className="auth-card card card-pad">
@@ -127,6 +138,14 @@ export default function LoginPage() {
             {!loading && <Icon name="arrowRight" />}
           </button>
         </form>
+
+<button
+  type="button"
+  className="btn btn-outline btn-block mt-3"
+  onClick={handleGoogle}
+>
+  Continue with Google
+</button>
 
         <p className="auth-switch">
           Don&apos;t have an account?{" "}

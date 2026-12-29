@@ -11,5 +11,15 @@ provider: "postgresql",
 emailAndPassword: {
 enabled: true,
 },
+
+// Login Google hanya aktif jika kunci Google sudah diisi di .env.
+socialProviders: process.env.GOOGLE_CLIENT_ID
+  ? {
+      google: {
+        clientId: process.env.GOOGLE_CLIENT_ID,
+        clientSecret: process.env.GOOGLE_CLIENT_SECRET,
+      },
+    }
+  : {},
 plugins: [admin()],
 });
