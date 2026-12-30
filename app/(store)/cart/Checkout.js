@@ -20,29 +20,32 @@ import { unitPrice, sizeLabel } from "@/lib/data";
 import { money, localISODate } from "@/lib/format";
 import { toast } from "@/lib/toast";
 
+const API_REGION =
+  "https://www.emsifa.com/api-wilayah-indonesia/api";
+
 const FIELDS = [
   {
     id: "recipient",
     label: "Recipient Full Name",
-    placeholder: "Clara Vance",
+    placeholder: "Recipient name",
   },
   {
     id: "email",
     label: "Email for Confirmation",
-    placeholder: "clara@studio.com",
+    placeholder: "email@example.com",
     type: "email",
     icon: "mail",
   },
   {
     id: "street",
     label: "Street Address",
-    placeholder: "412 Valencia St, Apt 3B",
+    placeholder: "House number, street name, etc.",
     full: true,
   },
   {
     id: "zip",
     label: "Postal Code",
-    placeholder: "94103",
+    placeholder: "40123",
     inputMode: "numeric",
   },
   {
@@ -52,13 +55,22 @@ const FIELDS = [
   },
 ];
 
-function validate(form, today) {
+function validate(form, today, regions) {
   const errors = {};
 
   if (!form.recipient.trim()) errors.recipient = true;
-  if (!/^\S+@\S+\.\S+$/.test(form.email.trim())) errors.email = true;
+
+  if (!/^\S+@\S+\.\S+$/.test(form.email.trim())) {
+    errors.email = true;
+  }
+
   if (!form.street.trim()) errors.street = true;
   if (!/^\d{5}$/.test(form.zip.trim())) errors.zip = true;
+
+  if (!regions.province) errors.province = true;
+  if (!regions.regency) errors.regency = true;
+  if (!regions.district) errors.district = true;
+  if (!regions.village) errors.village = true;
 
   if (!form.deliveryDate || form.deliveryDate < today) {
     errors.deliveryDate = true;
@@ -76,15 +88,184 @@ export default function Checkout() {
   const [products, setProducts] = useState(null);
   const [loadError, setLoadError] = useState(false);
 
+  // Indonesian region data
+  const [provinces, setProvinces] = useState([]);
+  const [selectedProvince, setSelectedProvince] = useState("");
+
+  const [regencies, setRegencies] = useState([]);
+  const [selectedRegency, setSelectedRegency] = useState("");
+
+  const [districts, setDistricts] = useState([]);
+  const [selectedDistrict, setSelectedDistrict] = useState("");
+
+  const [villages, setVillages] = useState([]);
+  const [selectedVillage, setSelectedVillage] = useState("");
+
+  const [regionLoading, setRegionLoading] = useState(false);
+  const [regionError, setRegionError] = useState("");
+
+  // Load products
   useEffect(() => {
     fetch("/api/products", { cache: "no-store" })
-      .then((response) => response.json())
+      .then((response) => {
+        if (!response.ok) throw new Error("Failed to load products.");
+        return response.json();
+      })
       .then((result) => {
         if (!result.success) throw new Error(result.message);
         setProducts(result.data);
       })
-      .catch(() => setLoadError(true));
+      .catch((error) => {
+        console.error("Products error:", error);
+        setLoadError(true);
+      });
   }, []);
+
+  // Load provinces
+  useEffect(() => {
+    const fetchProvinces = async () => {
+      try {
+        setRegionLoading(true);
+        setRegionError("");
+
+        const response = await fetch(`${API_REGION}/provinces.json`);
+
+        if (!response.ok) {
+          throw new Error("Failed to load provinces.");
+        }
+
+        const data = await response.json();
+        setProvinces(data);
+      } catch (error) {
+        console.error("Province API error:", error);
+        setRegionError("Unable to load provinces. Please try again.");
+      } finally {
+        setRegionLoading(false);
+      }
+    };
+
+    fetchProvinces();
+  }, []);
+
+  // Load regencies when province changes
+  useEffect(() => {
+    if (!selectedProvince) {
+      setRegencies([]);
+      setSelectedRegency("");
+      setDistricts([]);
+      setSelectedDistrict("");
+      setVillages([]);
+      setSelectedVillage("");
+      return;
+    }
+
+    const fetchRegencies = async () => {
+      try {
+        setRegionLoading(true);
+        setRegionError("");
+
+        setRegencies([]);
+        setSelectedRegency("");
+        setDistricts([]);
+        setSelectedDistrict("");
+        setVillages([]);
+        setSelectedVillage("");
+
+        const response = await fetch(
+          `${API_REGION}/regencies/${selectedProvince}.json`
+        );
+
+        if (!response.ok) {
+          throw new Error("Failed to load regencies.");
+        }
+
+        setRegencies(await response.json());
+      } catch (error) {
+        console.error("Regency API error:", error);
+        setRegionError("Unable to load regencies. Please try again.");
+      } finally {
+        setRegionLoading(false);
+      }
+    };
+
+    fetchRegencies();
+  }, [selectedProvince]);
+
+  // Load districts when regency changes
+  useEffect(() => {
+    if (!selectedRegency) {
+      setDistricts([]);
+      setSelectedDistrict("");
+      setVillages([]);
+      setSelectedVillage("");
+      return;
+    }
+
+    const fetchDistricts = async () => {
+      try {
+        setRegionLoading(true);
+        setRegionError("");
+
+        setDistricts([]);
+        setSelectedDistrict("");
+        setVillages([]);
+        setSelectedVillage("");
+
+        const response = await fetch(
+          `${API_REGION}/districts/${selectedRegency}.json`
+        );
+
+        if (!response.ok) {
+          throw new Error("Failed to load districts.");
+        }
+
+        setDistricts(await response.json());
+      } catch (error) {
+        console.error("District API error:", error);
+        setRegionError("Unable to load districts. Please try again.");
+      } finally {
+        setRegionLoading(false);
+      }
+    };
+
+    fetchDistricts();
+  }, [selectedRegency]);
+
+  // Load villages when district changes
+  useEffect(() => {
+    if (!selectedDistrict) {
+      setVillages([]);
+      setSelectedVillage("");
+      return;
+    }
+
+    const fetchVillages = async () => {
+      try {
+        setRegionLoading(true);
+        setRegionError("");
+
+        setVillages([]);
+        setSelectedVillage("");
+
+        const response = await fetch(
+          `${API_REGION}/villages/${selectedDistrict}.json`
+        );
+
+        if (!response.ok) {
+          throw new Error("Failed to load villages.");
+        }
+
+        setVillages(await response.json());
+      } catch (error) {
+        console.error("Village API error:", error);
+        setRegionError("Unable to load villages. Please try again.");
+      } finally {
+        setRegionLoading(false);
+      }
+    };
+
+    fetchVillages();
+  }, [selectedDistrict]);
 
   const [today] = useState(() => localISODate(new Date()));
 
@@ -110,11 +291,38 @@ export default function Checkout() {
   const handlePlaceOrder = async () => {
     if (submitting || empty || unavailable) return;
 
-    const found = validate(form, today);
+    const found = validate(form, today, {
+      province: selectedProvince,
+      regency: selectedRegency,
+      district: selectedDistrict,
+      village: selectedVillage,
+    });
+
     setErrors(found);
     setServerError("");
 
     if (Object.keys(found).length > 0) return;
+
+    const provinceName = provinces.find(
+      (item) => item.id === selectedProvince
+    )?.name;
+
+    const regencyName = regencies.find(
+      (item) => item.id === selectedRegency
+    )?.name;
+
+    const districtName = districts.find(
+      (item) => item.id === selectedDistrict
+    )?.name;
+
+    const villageName = villages.find(
+      (item) => item.id === selectedVillage
+    )?.name;
+
+    if (!provinceName || !regencyName || !districtName || !villageName) {
+      setServerError("Please select a valid complete delivery address.");
+      return;
+    }
 
     setSubmitting(true);
 
@@ -129,7 +337,14 @@ export default function Checkout() {
           email: form.email.trim(),
           street: form.street.trim(),
           zip: form.zip.trim(),
+
+          province: provinceName,
+          regency: regencyName,
+          district: districtName,
+          village: villageName,
+
           deliveryDate: form.deliveryDate,
+
           items: db.cart.map((item) => ({
             productId: item.pid,
             size: item.size,
@@ -154,7 +369,7 @@ export default function Checkout() {
         );
       }
 
-      // Hapus item keranjang setelah pesanan berhasil disimpan.
+      // Clear cart after successful order
       for (let i = db.cart.length - 1; i >= 0; i--) {
         removeFromCart(i);
       }
@@ -349,19 +564,120 @@ export default function Checkout() {
                 </div>
               );
             })}
+
+            {/* Province */}
+            <div className="field">
+              <label htmlFor="province">Province</label>
+
+              <select
+                id="province"
+                className={`input ${errors.province ? "invalid" : ""}`}
+                value={selectedProvince}
+                disabled={submitting || regionLoading}
+                onChange={(event) => {
+                  setSelectedProvince(event.target.value);
+                  setErrors({ ...errors, province: false });
+                }}
+              >
+                <option value="">
+                  {regionLoading
+                    ? "Loading provinces..."
+                    : "Select Province"}
+                </option>
+
+                {provinces.map((province) => (
+                  <option key={province.id} value={province.id}>
+                    {province.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            {/* Regency / City */}
+            <div className="field">
+              <label htmlFor="regency">Regency / City</label>
+
+              <select
+                id="regency"
+                className={`input ${errors.regency ? "invalid" : ""}`}
+                value={selectedRegency}
+                disabled={!selectedProvince || submitting || regionLoading}
+                onChange={(event) => {
+                  setSelectedRegency(event.target.value);
+                  setErrors({ ...errors, regency: false });
+                }}
+              >
+                <option value="">Select Regency / City</option>
+
+                {regencies.map((regency) => (
+                  <option key={regency.id} value={regency.id}>
+                    {regency.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            {/* District */}
+            <div className="field">
+              <label htmlFor="district">District</label>
+
+              <select
+                id="district"
+                className={`input ${errors.district ? "invalid" : ""}`}
+                value={selectedDistrict}
+                disabled={!selectedRegency || submitting || regionLoading}
+                onChange={(event) => {
+                  setSelectedDistrict(event.target.value);
+                  setErrors({ ...errors, district: false });
+                }}
+              >
+                <option value="">Select District</option>
+
+                {districts.map((district) => (
+                  <option key={district.id} value={district.id}>
+                    {district.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            {/* Village */}
+            <div className="field">
+              <label htmlFor="village">Village / Subdistrict</label>
+
+              <select
+                id="village"
+                className={`input ${errors.village ? "invalid" : ""}`}
+                value={selectedVillage}
+                disabled={!selectedDistrict || submitting || regionLoading}
+                onChange={(event) => {
+                  setSelectedVillage(event.target.value);
+                  setErrors({ ...errors, village: false });
+                }}
+              >
+                <option value="">Select Village</option>
+
+                {villages.map((village) => (
+                  <option key={village.id} value={village.id}>
+                    {village.name}
+                  </option>
+                ))}
+              </select>
+            </div>
           </div>
+
+          {regionError && (
+            <p className="error-text mt-3">{regionError}</p>
+          )}
 
           {Object.keys(errors).some((key) => errors[key]) && (
             <p className="error-text mt-3">
-              Please complete the highlighted delivery details
-              (valid email, 5-digit postal code, date from today).
+              Please complete the highlighted delivery details.
             </p>
           )}
 
           {serverError && (
-            <p className="error-text mt-3">
-              {serverError}
-            </p>
+            <p className="error-text mt-3">{serverError}</p>
           )}
         </form>
       </div>
@@ -393,7 +709,12 @@ export default function Checkout() {
 
         <button
           className="btn btn-primary btn-block btn-lg mt-5 disabled:opacity-50"
-          disabled={empty || unavailable || submitting}
+          disabled={
+            empty ||
+            unavailable ||
+            submitting ||
+            regionLoading
+          }
           onClick={handlePlaceOrder}
         >
           {submitting

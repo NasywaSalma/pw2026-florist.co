@@ -73,7 +73,6 @@ export async function GET() {
   }
 }
 
-
 // POST: Membuat pesanan baru
 export async function POST(request) {
   try {
@@ -98,10 +97,15 @@ export async function POST(request) {
       email,
       street,
       zip,
+      province,
+      regency,
+      district,
+      village,
       deliveryDate,
       items,
     } = body;
 
+    // Validasi informasi checkout
     if (
       typeof recipient !== "string" ||
       !recipient.trim() ||
@@ -111,6 +115,14 @@ export async function POST(request) {
       !street.trim() ||
       typeof zip !== "string" ||
       !/^\d{5}$/.test(zip) ||
+      typeof province !== "string" ||
+      !province.trim() ||
+      typeof regency !== "string" ||
+      !regency.trim() ||
+      typeof district !== "string" ||
+      !district.trim() ||
+      typeof village !== "string" ||
+      !village.trim() ||
       !deliveryDate ||
       !Array.isArray(items) ||
       items.length === 0
@@ -124,6 +136,17 @@ export async function POST(request) {
       );
     }
 
+    // Menggabungkan alamat lengkap Indonesia
+    const fullAddress = [
+      street.trim(),
+      village.trim(),
+      district.trim(),
+      regency.trim(),
+      province.trim(),
+      zip.trim(),
+    ].join(", ");
+
+    // Validasi tanggal pengiriman
     const date = new Date(`${deliveryDate}T12:00:00.000Z`);
 
     if (
@@ -140,6 +163,7 @@ export async function POST(request) {
       );
     }
 
+    // Validasi item keranjang
     for (const item of items) {
       if (
         typeof item.productId !== "string" ||
@@ -226,7 +250,7 @@ export async function POST(request) {
           customerName: session.user.name,
           recipient: recipient.trim(),
           email: email.trim(),
-          address: `${street.trim()}, San Francisco, CA ${zip}`,
+          address: fullAddress,
           deliveryDate: date,
           status: "Preparing",
           note:
